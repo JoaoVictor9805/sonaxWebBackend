@@ -2,7 +2,7 @@ import Fastify from 'fastify';
 
 const servidor = Fastify({ logger: true })
 
-const contrato = {
+const opcoes = {
     schema: {
         response: {
             200: {
@@ -17,7 +17,7 @@ const contrato = {
     }
 }
 
-servidor.get('/dados', contrato, async (request, reply) => {
+servidor.get('/dados', opcoes, async (request, reply) => {
     return {
         nome: 'joao',
         cpf: '12345678910',
