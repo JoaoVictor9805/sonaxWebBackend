@@ -1,6 +1,11 @@
 import Fastify from 'fastify';
+import cors from '@fastify/cors';
 
 const servidor = Fastify({ logger: true })
+
+await servidor.register(cors, {
+    origin: 'http://localhost:5173'
+})
 
 const opcoes = {
     schema: {
