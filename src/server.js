@@ -1,5 +1,8 @@
 import Fastify from 'fastify';
 import cors from '@fastify/cors';
+import pool from './db.js';
+
+/*
 
 let proximoID = 3;
 
@@ -7,6 +10,8 @@ const pessoas = [
     { id: 1, nome: 'joao', cpf: '12345678910', data_nascimento: '10/10/2000' },
     { id: 2, nome: 'victor', cpf: '10987654321', data_nascimento: '11/11/2001' },
 ];
+*/
+
 
 const servidor = Fastify({ logger: true })
 
@@ -59,21 +64,25 @@ const opcoesPost = {
 };
 
 servidor.get('/dados', opcoesGet, async (request, reply) => {
-    return pessoas
+    const result = await pool.query(
+        'SELECT id, nome, cpf, data_nascimento FROM pessoas ORDER BY id ASC'
+    );
+    return result.rows;
 })
 
 servidor.post('/dados', opcoesPost, async (request, reply) => {
     const novaPessoa = {
-        id: proximoID,
         nome: request.body.nome,
         cpf: request.body.cpf,
         data_nascimento: request.body.data_nascimento
     };
 
-    proximoID += 1;
-    pessoas.push(novaPessoa);
+    const result = await pool.query(
+        'INSERT INTO pessoas (nome, cpf, data_nascimento) VALUES ($1, $2, $3) RETURNING id, nome, cpf, data_nascimento',
+        [novaPessoa.nome, novaPessoa.cpf, novaPessoa.data_nascimento]
+    );
 
-    return reply.code(201).send(novaPessoa);
+    return reply.code(201).send(result.rows[0]);
 })
 
 const iniciar = async () => {
