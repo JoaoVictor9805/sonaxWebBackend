@@ -12,13 +12,19 @@ const pessoas = [
 ];
 */
 
-
 const servidor = Fastify({ logger: true })
 
 await servidor.register(cors, {
     origin: process.env.client_origin,
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE']
 })
+
+const idParamsSchema = {
+    type: 'object',
+    properties: {
+        id: { type: 'integer' }
+    }
+};
 
 const opcoesGet = {
     schema: {
@@ -38,6 +44,29 @@ const opcoesGet = {
         }
     }
 }
+
+const opcoesGetPorId = {
+    schema: {
+        params: idParamsSchema,
+        response: {
+            200: {
+                type: 'object',
+                properties: {
+                    id: { type: 'number' },
+                    nome: { type: 'string' },
+                    cpf: { type: 'string' },
+                    data_nascimento: { type: 'string' }
+                }
+            },
+            404: {
+                type: 'object',
+                properties: {
+                    erro: { type: 'string' }
+                }
+            }
+        }
+    }
+};
 
 const opcoesPost = {
     schema: {
@@ -61,13 +90,6 @@ const opcoesPost = {
                 }
             }
         }
-    }
-};
-
-const idParamsSchema = {
-    type: 'object',
-    properties: {
-        id: { type: 'integer' }
     }
 };
 
@@ -124,6 +146,21 @@ servidor.get('/dados', opcoesGet, async (request, reply) => {
     );
     return reply.code(200).send(result.rows);
 })
+
+servidor.get('/dados/:id', opcoesGetPorId, async (request, reply) => {
+    const { id } = request.params;
+
+    const result = await pool.query(
+        'SELECT id, nome, cpf, data_nascimento FROM pessoas WHERE id = $1',
+        [id]
+    );
+
+    if (result.rows.length === 0) {
+        return reply.code(404).send({ erro: 'Pessoa não encontrada' });
+    }
+
+    return reply.code(200).send(result.rows[0]);
+});
 
 servidor.post('/dados', opcoesPost, async (request, reply) => {
     const novaPessoa = {
