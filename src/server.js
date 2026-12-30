@@ -16,7 +16,8 @@ const pessoas = [
 const servidor = Fastify({ logger: true })
 
 await servidor.register(cors, {
-    origin: process.env.client_origin
+    origin: process.env.client_origin,
+    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE']
 })
 
 const opcoesGet = {
@@ -63,11 +64,65 @@ const opcoesPost = {
     }
 };
 
+const idParamsSchema = {
+    type: 'object',
+    properties: {
+        id: { type: 'integer' }
+    }
+};
+
+const opcoesPut = {
+    schema: {
+        params: idParamsSchema,
+        body: {
+            type: 'object',
+            required: ['nome', 'cpf', 'data_nascimento'],
+            properties: {
+                nome: { type: 'string' },
+                cpf: { type: 'string' },
+                data_nascimento: { type: 'string' }
+            }
+        },
+        response: {
+            200: {
+                type: 'object',
+                properties: {
+                    id: { type: 'number' },
+                    nome: { type: 'string' },
+                    cpf: { type: 'string' },
+                    data_nascimento: { type: 'string' }
+                }
+            },
+            404: {
+                type: 'object',
+                properties: {
+                    erro: { type: 'string' }
+                }
+            }
+        }
+    }
+};
+
+const opcoesDelete = {
+    schema: {
+        params: idParamsSchema,
+        response: {
+            204: { type: 'null' },
+            404: {
+                type: 'object',
+                properties: {
+                    erro: { type: 'string' }
+                }
+            }
+        }
+    }
+};
+
 servidor.get('/dados', opcoesGet, async (request, reply) => {
     const result = await pool.query(
         'SELECT id, nome, cpf, data_nascimento FROM pessoas ORDER BY id ASC'
     );
-    return result.rows;
+    return reply.code(200).send(result.rows);
 })
 
 servidor.post('/dados', opcoesPost, async (request, reply) => {
@@ -84,6 +139,37 @@ servidor.post('/dados', opcoesPost, async (request, reply) => {
 
     return reply.code(201).send(result.rows[0]);
 })
+
+servidor.put('/dados/:id', opcoesPut, async (request, reply) => {
+    const { id } = request.params;
+    const { nome, cpf, data_nascimento } = request.body;
+
+    const result = await pool.query(
+        'UPDATE pessoas SET nome = $1, cpf = $2, data_nascimento = $3 WHERE id = $4 RETURNING id, nome, cpf, data_nascimento',
+        [nome, cpf, data_nascimento, id]
+    );
+
+    if (result.rows.length === 0) {
+        return reply.code(404).send({ erro: 'Pessoa não encontrada' })
+    }
+
+    return reply.code(200).send(result.rows[0]);
+})
+
+servidor.delete('/dados/:id', opcoesDelete, async (request, reply) => {
+    const { id } = request.params;
+
+    const result = await pool.query(
+        'DELETE FROM pessoas WHERE id = $1 RETURNING id',
+        [id]
+    );
+
+    if (result.rows.length === 0) {
+        return reply.code(404).send({ erro: 'Pessoa não encontrada' });
+    }
+
+    return reply.code(204).send();
+});
 
 const iniciar = async () => {
     try {
